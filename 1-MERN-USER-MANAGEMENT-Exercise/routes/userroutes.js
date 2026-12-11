@@ -6,6 +6,7 @@ const {
   getUserById,
   updateUser,
   deleteUser,
+
 } = require('../controller/usercontroller');
 
 router.post('/', createUser);        // POST /api/users
