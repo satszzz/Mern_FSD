@@ -6,7 +6,6 @@ const mongoose = require('mongoose');
 const User = require('../model/userSchema');
 
 const REQUIRED_VARS = [
-  'MONGO_URI',
   'ADMIN_NAME',
   'ADMIN_EMAIL',
   'ADMIN_PASSWORD',
@@ -14,14 +13,19 @@ const REQUIRED_VARS = [
 ];
 
 const createAdmin = async () => {
+  const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
   const missing = REQUIRED_VARS.filter((key) => !process.env[key]);
+  if (!mongoUri) {
+    missing.unshift('MONGO_URI');
+  }
+
   if (missing.length > 0) {
     console.error('Missing environment variables: ' + missing.join(', '));
     process.exit(1);
   }
 
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect(mongoUri);
     console.log('Connected to MongoDB');
 
     const existingAdmin = await User.findOne({ role: 'ADMIN' });
