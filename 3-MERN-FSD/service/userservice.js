@@ -1,10 +1,13 @@
+const mongoose = require('mongoose');
 const User = require('../model/userschema');
 
-const createNotFoundError = () => {
-  const error = new Error('User not found');
-  error.statusCode = 404;
+const createHttpError = (message, statusCode) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
   return error;
 };
+
+const createNotFoundError = () => createHttpError('User not found', 404);
 
 /**
  * Fetch all users ordered from newest to oldest.
@@ -17,6 +20,10 @@ const getAllUsersService = async () => {
  * Fetch a single user by ID.
  */
 const getUserByIdService = async (id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw createHttpError('Invalid user id', 400);
+  }
+
   const user = await User.findById(id);
   if (!user) {
     throw createNotFoundError();
@@ -28,7 +35,11 @@ const getUserByIdService = async (id) => {
  * Update a user using document.save() so schema validators and pre-save hooks run.
  */
 const updateUserService = async (id, updateData) => {
-  const user = await User.findById(id);
+  if (!mongoose.isValidObjectId(id)) {
+    throw createHttpError('Invalid user id', 400);
+  }
+
+  const user = await User.findById(id).select('+password');
   if (!user) {
     throw createNotFoundError();
   }
@@ -45,6 +56,10 @@ const updateUserService = async (id, updateData) => {
  * Delete a user by ID.
  */
 const deleteUserService = async (id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw createHttpError('Invalid user id', 400);
+  }
+
   const deletedUser = await User.findByIdAndDelete(id);
   if (!deletedUser) {
     throw createNotFoundError();

@@ -7,14 +7,15 @@ const createHttpError = (message, statusCode) => {
 };
 
 /**
- * Register a new user with the default 'user' role.
+ * Register a new user with the default 'USER' role.
  */
-const registerUser = async ({ name, age, email, password, mobileNumber }) => {
-  const normalizedEmail = email ? email.toLowerCase().trim() : email;
-  const existingUser = await User.findOne({ email: normalizedEmail });
-
-  if (existingUser) {
-    throw createHttpError('Email is already registered', 400);
+const registerUser = async ({ name, age, email, password, mobileNumber } = {}) => {
+  const normalizedEmail = email ? String(email).toLowerCase().trim() : email;
+  if (normalizedEmail) {
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      throw createHttpError('Email is already registered', 409);
+    }
   }
 
   return User.create({
@@ -23,7 +24,7 @@ const registerUser = async ({ name, age, email, password, mobileNumber }) => {
     email: normalizedEmail,
     password,
     mobileNumber,
-    role: 'user',
+    role: 'USER',
   });
 };
 

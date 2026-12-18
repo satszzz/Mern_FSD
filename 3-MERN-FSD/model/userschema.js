@@ -12,7 +12,7 @@ const userSchema = new mongoose.Schema(
     age: {
       type: Number,
       required: [true, 'Age is required'],
-      min: [1, 'Age must be a positive number'],
+      min: [18, 'Age must be 18 or above'],
     },
     email: {
       type: String,
@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address'],
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email address'],
     },
     password: {
       type: String,
@@ -30,21 +30,34 @@ const userSchema = new mongoose.Schema(
     },
     mobileNumber: {
       type: String,
-      required: [true, 'Mobile number is required'],
       trim: true,
       match: [/^\+?[1-9]\d{1,14}$/, 'Please enter a valid mobile number'],
     },
     role: {
       type: String,
       enum: {
-        values: ['user', 'admin', 'moderator'],
+        values: ['USER', 'ADMIN'],
         message: '{VALUE} is not a valid role',
       },
-      default: 'user',
+      default: 'USER',
     },
   },
   {
     timestamps: true,
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.__v;
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (doc, ret) => {
+        delete ret.password;
+        delete ret.__v;
+        return ret;
+      },
+    },
   }
 );
 
@@ -61,14 +74,5 @@ userSchema.pre('save', async function () {
 userSchema.methods.comparePassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
-
-// Strip sensitive and internal fields when serializing to JSON
-userSchema.set('toJSON', {
-  transform: (doc, ret) => {
-    delete ret.password;
-    delete ret.__v;
-    return ret;
-  },
-});
 
 module.exports = mongoose.model('User', userSchema);

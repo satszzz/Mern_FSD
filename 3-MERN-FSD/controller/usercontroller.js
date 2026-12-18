@@ -37,9 +37,11 @@ const getUserById = async (req, res, next) => {
 
 const updateUser = async (req, res, next) => {
   try {
+    const body = req.body || {};
+
     if (
-      req.user.role !== 'admin' &&
-      Object.prototype.hasOwnProperty.call(req.body, 'role')
+      req.user.role !== 'ADMIN' &&
+      Object.prototype.hasOwnProperty.call(body, 'role')
     ) {
       return res.status(403).json({
         success: false,
@@ -49,8 +51,8 @@ const updateUser = async (req, res, next) => {
 
     const updateData = {};
     ALLOWED_UPDATE_FIELDS.forEach((field) => {
-      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-        updateData[field] = req.body[field];
+      if (Object.prototype.hasOwnProperty.call(body, field)) {
+        updateData[field] = body[field];
       }
     });
 

@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const connectDB = require('./config/db');
+const User = require('./model/userschema');
+const Request = require('./model/requestschema');
 const authRoutes = require('./routes/authroutes');
 const userRoutes = require('./routes/userroutes');
 const requestRoutes = require('./routes/requestroutes');
@@ -49,6 +51,8 @@ app.use(errorHandler);
 
 const startServer = async () => {
   await connectDB();
+  await User.init();
+  await Request.init();
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

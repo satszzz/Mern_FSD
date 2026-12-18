@@ -1,6 +1,7 @@
 const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal Server Error';
+  let errors = Array.isArray(err.errors) ? err.errors : undefined;
 
   // Handle Mongoose invalid ObjectId
   if (err.name === 'CastError') {
@@ -11,21 +12,26 @@ const errorHandler = (err, req, res, next) => {
   // Handle Mongoose validation errors
   if (err.name === 'ValidationError') {
     statusCode = 400;
-    message = Object.values(err.errors)
-      .map((val) => val.message)
-      .join(', ');
+    errors = Object.values(err.errors).map((val) => val.message);
+    message = errors.join(', ');
   }
 
   // Handle duplicate key errors (e.g., unique email)
   if (err.code === 11000) {
-    statusCode = 400;
-    message = 'Duplicate field value entered';
+    statusCode = 409;
+    message = 'Email already exists';
   }
 
-  res.status(statusCode).json({
+  const response = {
     success: false,
     message,
-  });
+  };
+
+  if (errors && errors.length > 0) {
+    response.errors = errors;
+  }
+
+  res.status(statusCode).json(response);
 };
 
 module.exports = errorHandler;
