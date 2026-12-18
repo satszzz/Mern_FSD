@@ -20,6 +20,7 @@ const getAllUsers = async (req, res, next) => {
     const users = await userService.getAllUsersService();
     res.status(200).json({
       success: true,
+      message: 'Users fetched successfully',
       count: users.length,
       data: users,
     });
@@ -34,6 +35,7 @@ const getUserById = async (req, res, next) => {
     const user = await userService.getUserByIdService(req.params.id);
     res.status(200).json({
       success: true,
+      message: 'User fetched successfully',
       data: user,
     });
   } catch (error) {

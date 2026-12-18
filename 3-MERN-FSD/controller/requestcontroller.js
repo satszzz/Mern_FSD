@@ -5,7 +5,7 @@ const createRequest = async (req, res, next) => {
     const request = await requestService.createRequestService(req.user._id, req.body);
     res.status(201).json({
       success: true,
-      message: 'Loan request created successfully',
+      message: 'Request created successfully',
       data: request,
     });
   } catch (error) {
@@ -18,6 +18,7 @@ const getMyRequests = async (req, res, next) => {
     const requests = await requestService.getRequestsByUserService(req.user._id);
     res.status(200).json({
       success: true,
+      message: 'Requests fetched successfully',
       count: requests.length,
       data: requests,
     });
@@ -31,6 +32,7 @@ const getRequestById = async (req, res, next) => {
     const request = await requestService.getRequestByIdService(req.params.id, req.user);
     res.status(200).json({
       success: true,
+      message: 'Request fetched successfully',
       data: request,
     });
   } catch (error) {
@@ -47,7 +49,7 @@ const updateRequest = async (req, res, next) => {
     );
     res.status(200).json({
       success: true,
-      message: 'Loan request updated successfully',
+      message: 'Request updated successfully',
       data: request,
     });
   } catch (error) {
@@ -60,7 +62,7 @@ const cancelRequest = async (req, res, next) => {
     const request = await requestService.cancelRequestService(req.params.id, req.user._id);
     res.status(200).json({
       success: true,
-      message: 'Loan request cancelled successfully',
+      message: 'Request cancelled successfully',
       data: request,
     });
   } catch (error) {
@@ -73,6 +75,7 @@ const getAllRequests = async (req, res, next) => {
     const requests = await requestService.getAllRequestsService(req.query);
     res.status(200).json({
       success: true,
+      message: 'Requests fetched successfully',
       count: requests.length,
       data: requests,
     });
@@ -90,7 +93,7 @@ const reviewRequest = async (req, res, next) => {
     );
     res.status(200).json({
       success: true,
-      message: `Loan request ${request.status.toLowerCase()} successfully`,
+      message: `Request ${request.status.toLowerCase()} successfully`,
       data: request,
     });
   } catch (error) {

@@ -18,15 +18,15 @@ const createHttpError = (message, statusCode) => {
 
 // Create user in DB
 const createUserService = async (userData = {}) => {
-  if (userData.email) {
-    const normalizedEmail = String(userData.email).toLowerCase().trim();
-    const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
-      throw createHttpError('Email is already registered', 409);
-    }
-  }
-
-  const user = await User.create(userData);
+  const { name, email, password, age, role, mobileNumber } = userData;
+  const user = await User.create({
+    name,
+    email,
+    password,
+    age,
+    ...(role !== undefined ? { role } : {}),
+    ...(mobileNumber !== undefined ? { mobileNumber } : {}),
+  });
   return user;
 };
 

@@ -10,20 +10,12 @@ const createHttpError = (message, statusCode) => {
  * Register a new user with the default 'USER' role.
  */
 const registerUser = async ({ name, age, email, password, mobileNumber } = {}) => {
-  const normalizedEmail = email ? String(email).toLowerCase().trim() : email;
-  if (normalizedEmail) {
-    const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
-      throw createHttpError('Email is already registered', 409);
-    }
-  }
-
   return User.create({
     name,
     age,
-    email: normalizedEmail,
+    email,
     password,
-    mobileNumber,
+    ...(mobileNumber !== undefined ? { mobileNumber } : {}),
     role: 'USER',
   });
 };
@@ -32,11 +24,20 @@ const registerUser = async ({ name, age, email, password, mobileNumber } = {}) =
  * Verify email and password credentials and return the authenticated user.
  */
 const authenticateUser = async (email, password) => {
-  const normalizedEmail = email.toLowerCase().trim();
+  if (!email || !password) {
+    throw createHttpError('Email and password are required', 400);
+  }
+
+  const normalizedEmail = String(email).toLowerCase().trim();
   const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
-  if (!user || !(await user.comparePassword(password))) {
-    throw createHttpError('Invalid email or password', 401);
+  if (!user) {
+    throw createHttpError('User not found with this email', 404);
+  }
+
+  const isMatch = await user.comparePassword(String(password));
+  if (!isMatch) {
+    throw createHttpError('Incorrect password', 401);
   }
 
   return user;

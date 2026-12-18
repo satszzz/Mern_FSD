@@ -11,7 +11,7 @@ const createHttpError = (message, statusCode) => {
   return error;
 };
 
-const ensureValidObjectId = (id, label = 'ID') => {
+const ensureValidObjectId = (id, label = 'request id') => {
   if (!mongoose.isValidObjectId(id)) {
     throw createHttpError(`Invalid ${label}`, 400);
   }
@@ -20,7 +20,7 @@ const ensureValidObjectId = (id, label = 'ID') => {
 /**
  * Load a request owned by userId and verify it is still PENDING.
  */
-const getOwnedPendingRequest = async (requestId, userId, actionLabel) => {
+const getOwnedPendingRequest = async (requestId, userId) => {
   ensureValidObjectId(requestId, 'request id');
 
   const request = await Request.findById(requestId);
@@ -29,11 +29,11 @@ const getOwnedPendingRequest = async (requestId, userId, actionLabel) => {
   }
 
   if (!request.user.equals(userId)) {
-    throw createHttpError(`Not authorized to ${actionLabel} this request`, 403);
+    throw createHttpError('Access denied: only the owner can edit or cancel this request', 403);
   }
 
   if (request.status !== 'PENDING') {
-    throw createHttpError(`Only pending requests can be ${actionLabel}ed`, 400);
+    throw createHttpError(`Request is already ${request.status} and cannot be changed`, 409);
   }
 
   return request;
@@ -43,13 +43,13 @@ const getOwnedPendingRequest = async (requestId, userId, actionLabel) => {
  * Create a new loan request for the authenticated user.
  */
 const createRequestService = async (userId, payload = {}) => {
-  const { loanType, amount, tenureMonths, tenure, purpose } = payload;
+  const { loanType, amount, tenureMonths, purpose } = payload;
 
   return Request.create({
     user: userId,
     loanType,
     amount,
-    tenureMonths: tenureMonths !== undefined ? tenureMonths : tenure,
+    tenureMonths,
     purpose,
   });
 };
@@ -68,7 +68,7 @@ const getRequestsByUserService = async (userId, verifyUserExists = false) => {
 
   return Request.find({ user: userId })
     .populate('user', 'name email role')
-    .populate('reviewedBy', 'name email role')
+    .populate('reviewedBy', 'name email')
     .sort({ createdAt: -1 });
 };
 
@@ -82,19 +82,19 @@ const getAllRequestsService = async ({ status, loanType } = {}) => {
 
   return Request.find(filter)
     .populate('user', 'name email role')
-    .populate('reviewedBy', 'name email role')
+    .populate('reviewedBy', 'name email')
     .sort({ createdAt: -1 });
 };
 
 /**
- * Fetch a single loan request if the caller is the owner or a reviewer role.
+ * Fetch a single loan request if the caller is the owner or an ADMIN.
  */
 const getRequestByIdService = async (requestId, currentUser) => {
   ensureValidObjectId(requestId, 'request id');
 
   const request = await Request.findById(requestId)
     .populate('user', 'name email role')
-    .populate('reviewedBy', 'name email role');
+    .populate('reviewedBy', 'name email');
 
   if (!request) {
     throw createHttpError('Request not found', 404);
@@ -104,7 +104,7 @@ const getRequestByIdService = async (requestId, currentUser) => {
   const isReviewer = REVIEWER_ROLES.includes(currentUser.role);
 
   if (!isOwner && !isReviewer) {
-    throw createHttpError('Not authorized to view this request', 403);
+    throw createHttpError('Access denied: you can only access your own requests', 403);
   }
 
   return request;
@@ -113,25 +113,30 @@ const getRequestByIdService = async (requestId, currentUser) => {
 /**
  * Update editable fields on a user's own PENDING loan request.
  */
-const updateRequestService = async (requestId, userId, payload = {}) => {
-  const request = await getOwnedPendingRequest(requestId, userId, 'update');
+const updateRequestService = async (requestId, userId, payload) => {
+  const request = await getOwnedPendingRequest(requestId, userId);
 
-  let hasUpdates = false;
-  ALLOWED_UPDATE_FIELDS.forEach((field) => {
-    if (payload[field] !== undefined) {
-      request[field] = payload[field];
-      hasUpdates = true;
-    }
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    Array.isArray(payload) ||
+    Object.keys(payload).length === 0
+  ) {
+    throw createHttpError('No fields provided to update', 400);
+  }
+
+  const keys = Object.keys(payload);
+  const hasDisallowedKey = keys.some((key) => !ALLOWED_UPDATE_FIELDS.includes(key));
+  if (hasDisallowedKey) {
+    throw createHttpError(
+      'Only loanType, amount, tenureMonths and purpose can be edited',
+      400
+    );
+  }
+
+  keys.forEach((key) => {
+    request[key] = payload[key];
   });
-
-  if (payload.tenureMonths === undefined && payload.tenure !== undefined) {
-    request.tenureMonths = payload.tenure;
-    hasUpdates = true;
-  }
-
-  if (!hasUpdates) {
-    throw createHttpError('No valid fields provided for update', 400);
-  }
 
   await request.save();
   return request;
@@ -141,7 +146,7 @@ const updateRequestService = async (requestId, userId, payload = {}) => {
  * Cancel a user's own PENDING loan request.
  */
 const cancelRequestService = async (requestId, userId) => {
-  const request = await getOwnedPendingRequest(requestId, userId, 'cancel');
+  const request = await getOwnedPendingRequest(requestId, userId);
   request.status = 'CANCELLED';
   await request.save();
   return request;
@@ -153,30 +158,32 @@ const cancelRequestService = async (requestId, userId) => {
 const reviewRequestService = async (requestId, reviewerId, payload = {}) => {
   ensureValidObjectId(requestId, 'request id');
 
-  const { status, remarks } = payload;
-  const normalizedStatus = status ? String(status).toUpperCase() : '';
-  if (!['APPROVED', 'REJECTED'].includes(normalizedStatus)) {
-    throw createHttpError('Status must be APPROVED or REJECTED', 400);
-  }
-
-  const trimmedRemarks = remarks ? String(remarks).trim() : '';
-  if (normalizedStatus === 'REJECTED' && !trimmedRemarks) {
-    throw createHttpError('Remarks are required when rejecting a request', 400);
-  }
-
   const request = await Request.findById(requestId);
   if (!request) {
     throw createHttpError('Request not found', 404);
   }
 
   if (request.status !== 'PENDING') {
-    throw createHttpError('Only pending requests can be reviewed', 400);
+    throw createHttpError(`Request is already ${request.status} and cannot be changed`, 409);
+  }
+
+  const { status, remarks } = payload;
+  const normalizedStatus = typeof status === 'string' ? status.trim().toUpperCase() : '';
+  if (!['APPROVED', 'REJECTED'].includes(normalizedStatus)) {
+    throw createHttpError('Status must be APPROVED or REJECTED', 400);
+  }
+
+  const trimmedRemarks = typeof remarks === 'string' ? remarks.trim() : '';
+  if (normalizedStatus === 'REJECTED' && !trimmedRemarks) {
+    throw createHttpError('Remarks are required when rejecting a request', 400);
   }
 
   request.status = normalizedStatus;
   request.reviewedBy = reviewerId;
   request.reviewedAt = new Date();
-  request.remarks = trimmedRemarks;
+  if (trimmedRemarks) {
+    request.remarks = trimmedRemarks;
+  }
 
   await request.save();
   return request;

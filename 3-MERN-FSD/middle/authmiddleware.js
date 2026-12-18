@@ -40,9 +40,19 @@ const protect = async (req, res, next) => {
     }
 
     req.user = user;
-    next();
+    return next();
   } catch (error) {
-    next(error);
+    if (error.name === 'TokenExpiredError') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token expired, please login again',
+      });
+    }
+
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid token',
+    });
   }
 };
 
@@ -54,10 +64,10 @@ const authorizeRoles = (...roles) => {
     if (!req.user || !roles.includes(req.user.role)) {
       return res.status(403).json({
         success: false,
-        message: `Access denied: requires role (${roles.join(' or ')})`,
+        message: `Access denied: ${roles.join(' or ')} role required`,
       });
     }
-    next();
+    return next();
   };
 };
 

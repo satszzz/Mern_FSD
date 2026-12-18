@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const User = require('../model/userschema');
+const Request = require('../model/requestschema');
 
 const createHttpError = (message, statusCode) => {
   const error = new Error(message);
@@ -32,44 +33,33 @@ const getUserByIdService = async (id) => {
 };
 
 /**
- * Update a user using document.save() so schema validators and pre-save hooks run.
- */
-const updateUserService = async (id, updateData) => {
-  if (!mongoose.isValidObjectId(id)) {
-    throw createHttpError('Invalid user id', 400);
-  }
-
-  const user = await User.findById(id).select('+password');
-  if (!user) {
-    throw createNotFoundError();
-  }
-
-  Object.keys(updateData).forEach((key) => {
-    user[key] = updateData[key];
-  });
-
-  await user.save();
-  return user;
-};
-
-/**
- * Delete a user by ID.
+ * Cascade delete a user and all of their loan requests (ADMIN accounts cannot be deleted).
  */
 const deleteUserService = async (id) => {
   if (!mongoose.isValidObjectId(id)) {
     throw createHttpError('Invalid user id', 400);
   }
 
-  const deletedUser = await User.findByIdAndDelete(id);
-  if (!deletedUser) {
+  const user = await User.findById(id);
+  if (!user) {
     throw createNotFoundError();
   }
-  return deletedUser;
+
+  if (user.role === 'ADMIN') {
+    throw createHttpError('ADMIN account cannot be deleted', 403);
+  }
+
+  const deleteResult = await Request.deleteMany({ user: id });
+  await User.findByIdAndDelete(id);
+
+  return {
+    deletedUser: user,
+    deletedRequests: deleteResult.deletedCount || 0,
+  };
 };
 
 module.exports = {
   getAllUsersService,
   getUserByIdService,
-  updateUserService,
   deleteUserService,
 };

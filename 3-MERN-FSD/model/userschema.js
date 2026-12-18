@@ -7,7 +7,6 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Name is required'],
       trim: true,
-      minlength: [2, 'Name must be at least 2 characters'],
     },
     age: {
       type: Number,
@@ -25,8 +24,37 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, 'Password is required'],
-      minlength: [6, 'Password must be at least 6 characters'],
       select: false,
+      validate: [
+        {
+          validator(value) {
+            if (!this.isModified('password')) return true;
+            return typeof value === 'string' && value.length >= 8;
+          },
+          message: 'Password must be at least 8 characters',
+        },
+        {
+          validator(value) {
+            if (!this.isModified('password')) return true;
+            return /[A-Z]/.test(value);
+          },
+          message: 'Password must contain an uppercase letter',
+        },
+        {
+          validator(value) {
+            if (!this.isModified('password')) return true;
+            return /[a-z]/.test(value);
+          },
+          message: 'Password must contain a lowercase letter',
+        },
+        {
+          validator(value) {
+            if (!this.isModified('password')) return true;
+            return /[^A-Za-z0-9]/.test(value);
+          },
+          message: 'Password must contain a special character',
+        },
+      ],
     },
     mobileNumber: {
       type: String,

@@ -1,19 +1,19 @@
 const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
-  let message = err.message || 'Internal Server Error';
+  let message = err.message || 'Internal server error';
   let errors = Array.isArray(err.errors) ? err.errors : undefined;
 
   // Handle Mongoose invalid ObjectId
   if (err.name === 'CastError') {
     statusCode = 400;
-    message = 'Invalid ID format';
+    message = 'Invalid request id';
   }
 
   // Handle Mongoose validation errors
   if (err.name === 'ValidationError') {
     statusCode = 400;
+    message = 'Validation failed';
     errors = Object.values(err.errors).map((val) => val.message);
-    message = errors.join(', ');
   }
 
   // Handle duplicate key errors (e.g., unique email)
@@ -24,12 +24,16 @@ const errorHandler = (err, req, res, next) => {
 
   if (err.name === 'JsonWebTokenError') {
     statusCode = 401;
-    message = 'Invalid authentication token';
+    message = 'Invalid token';
   }
 
   if (err.name === 'TokenExpiredError') {
     statusCode = 401;
-    message = 'Authentication token expired, please login again';
+    message = 'Token expired, please login again';
+  }
+
+  if (statusCode === 500 && !err.statusCode) {
+    message = 'Internal server error';
   }
 
   const response = {
